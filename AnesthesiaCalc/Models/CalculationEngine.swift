@@ -28,15 +28,19 @@ struct CalcSection {
 // MARK: - Local Anesthetic Maximum Doses
 //
 // Single-dose maximums: mg/kg × actual body weight (Andrew's pick 12/2026), never above the absolute ceiling.
+// Bupivacaine follows its label as written: flat 175/225 mg, not recommended under 12 y.
 // Before this change AnesCalc scaled mg/kg with weight forever (e.g. 120 kg lidocaine
 // plain showed 540 mg against a 300 mg labeled max). Values and sources:
 // docs/local-anesthetic-max-doses.md
 
 struct LocalAnestheticLimit {
     let name: String
-    let mgPerKg: Double
+    /// nil when the label gives only a flat maximum (bupivacaine): no weight-based cap.
+    let mgPerKg: Double?
     let ceilingMg: Double
     var isAmide: Bool = true
+    /// Label says not recommended below this age (bupivacaine: 12 y).
+    var minAgeYears: Double? = nil
     let source: String
 
     /// Infants under 6 months: amide maximums reduced by 30% (AAPD 2025 / Coté 2019).
@@ -50,22 +54,33 @@ struct LocalAnestheticLimit {
         return LocalAnestheticLimit.infantFactor
     }
 
-    /// Weight-based dose before the ceiling is applied.
-    func weightBasedMg(weightKg: Double, ageYears: Double? = nil) -> Double {
-        max(0, weightKg) * mgPerKg * factor(ageYears: ageYears)
+    /// True when the label does not recommend the agent at this age.
+    func isNotRecommended(ageYears: Double?) -> Bool {
+        guard let minAge = minAgeYears, let age = ageYears else { return false }
+        return age < minAge
+    }
+
+    /// Weight-based dose before the ceiling is applied; nil for a flat label maximum.
+    func weightBasedMg(weightKg: Double, ageYears: Double? = nil) -> Double? {
+        guard let perKg = mgPerKg else { return nil }
+        return max(0, weightKg) * perKg * factor(ageYears: ageYears)
     }
 
     /// Absolute ceiling (reduced with the same infant factor).
     func effectiveCeilingMg(ageYears: Double?) -> Double { ceilingMg * factor(ageYears: ageYears) }
 
-    /// Maximum single dose: mg/kg × weight, capped at the absolute ceiling.
+    /// Maximum single dose: mg/kg × weight, capped at the absolute ceiling; the flat
+    /// maximum when the label gives no mg/kg. Check isNotRecommended(ageYears:) first.
     func maxMg(weightKg: Double, ageYears: Double? = nil) -> Double {
-        min(weightBasedMg(weightKg: weightKg, ageYears: ageYears), effectiveCeilingMg(ageYears: ageYears))
+        let ceiling = effectiveCeilingMg(ageYears: ageYears)
+        guard let byWeight = weightBasedMg(weightKg: weightKg, ageYears: ageYears) else { return ceiling }
+        return min(byWeight, ceiling)
     }
 
-    /// True when the absolute ceiling, not the mg/kg figure, sets the max.
+    /// True when the absolute ceiling, not the mg/kg figure, sets the max (never for a flat maximum).
     func isCapped(weightKg: Double, ageYears: Double? = nil) -> Bool {
-        weightBasedMg(weightKg: weightKg, ageYears: ageYears) > effectiveCeilingMg(ageYears: ageYears)
+        guard let byWeight = weightBasedMg(weightKg: weightKg, ageYears: ageYears) else { return false }
+        return byWeight > effectiveCeilingMg(ageYears: ageYears)
     }
 }
 
@@ -73,11 +88,11 @@ enum LocalAnestheticLimits {
     // Xylocaine PI (Fresenius, rev 12/2022): 4.5 mg/kg ≤300 mg plain; 7 mg/kg ≤500 mg with epi
     static let lidocainePlain = LocalAnestheticLimit(name: "Lidocaine plain", mgPerKg: 4.5, ceilingMg: 300, source: "Xylocaine PI")
     static let lidocaineEpi   = LocalAnestheticLimit(name: "Lidocaine with epi", mgPerKg: 7, ceilingMg: 500, source: "Xylocaine PI")
-    // Marcaine PI (Pfizer, rev 7/2023): 175 mg plain, 225 mg with epi, ≤400 mg/24 h.
-    // The label gives no mg/kg. 2.5 mg/kg is the 175 mg label ceiling per kg at 70 kg (Andrew's pick
-    // 12/2026: follow the label); El-Boghdadly 2018's 2 mg/kg was not used.
-    static let bupivacainePlain = LocalAnestheticLimit(name: "Bupivacaine plain", mgPerKg: 2.5, ceilingMg: 175, source: "Marcaine PI; Miller's 9th ed.")
-    static let bupivacaineEpi   = LocalAnestheticLimit(name: "Bupivacaine with epi", mgPerKg: 3, ceilingMg: 225, source: "Marcaine PI; Miller's 9th ed.")
+    // Marcaine PI (Pfizer, rev 7/2023): flat 175 mg plain, 225 mg with epi, ≤400 mg/24 h;
+    // not recommended under 12 y. The label gives no mg/kg, and Andrew's pick (12/2026) is to
+    // follow the label as written, so there is no weight-based cap (matches the Kairos kit).
+    static let bupivacainePlain = LocalAnestheticLimit(name: "Bupivacaine plain", mgPerKg: nil, ceilingMg: 175, minAgeYears: 12, source: "Marcaine PI")
+    static let bupivacaineEpi   = LocalAnestheticLimit(name: "Bupivacaine with epi", mgPerKg: nil, ceilingMg: 225, minAgeYears: 12, source: "Marcaine PI")
     // Naropin PI: MRHD 250 mg for nerve block (770 mg/24 h epidural). No mg/kg on label.
     static let ropivacaine = LocalAnestheticLimit(name: "Ropivacaine", mgPerKg: 3, ceilingMg: 250, source: "Naropin PI; Miller's 9th ed.")
     // Polocaine PI: single adult dose ≤400 mg; peds ≤5–6 mg/kg; ≤1000 mg/24 h.
@@ -213,13 +228,21 @@ struct CalculationEngine {
     /// One max-dose row: mg/kg × weight, capped at the absolute ceiling, with a note when capped.
     func laMaxRow(_ lim: LocalAnestheticLimit, weightKg: Double, ageYears: Double? = nil, label: String? = nil,
                   note: String = "", alert: AlertLevel = .normal) -> CalcResult {
-        let rowLabel = label ?? "\(lim.name) max (\(fmtTrim(lim.mgPerKg)) mg/kg, ≤\(fmt(lim.ceilingMg, decimals: 0)) mg)"
+        let rowLabel = label ?? (lim.mgPerKg.map { "\(lim.name) max (\(fmtTrim($0)) mg/kg, ≤\(fmt(lim.ceilingMg, decimals: 0)) mg)" }
+                                 ?? "\(lim.name) max (label \(fmt(lim.ceilingMg, decimals: 0)) mg)")
+        if lim.isNotRecommended(ageYears: ageYears), let minAge = lim.minAgeYears {
+            return CalcResult(label: rowLabel, value: "—", unit: "",
+                              note: "Label: not recommended under \(fmt(minAge, decimals: 0)) y", alert: .warning)
+        }
         let ceiling = lim.effectiveCeilingMg(ageYears: ageYears)
-        let capNote = lim.isCapped(weightKg: weightKg, ageYears: ageYears)
-            ? "Capped at \(fmt(ceiling, decimals: 0)) mg absolute max (\(fmtTrim(lim.mgPerKg)) mg/kg would give \(fmt(lim.weightBasedMg(weightKg: weightKg, ageYears: ageYears), decimals: 0)) mg)"
-            : ""
+        var capNote = ""
+        if lim.isCapped(weightKg: weightKg, ageYears: ageYears), let perKg = lim.mgPerKg,
+           let byWeight = lim.weightBasedMg(weightKg: weightKg, ageYears: ageYears) {
+            capNote = "Capped at \(fmt(ceiling, decimals: 0)) mg absolute max (\(fmtTrim(perKg)) mg/kg would give \(fmt(byWeight, decimals: 0)) mg)"
+        }
+        let flatNote = lim.mgPerKg == nil ? "Label flat max; no mg/kg limit on label" : ""
         let infantNote = lim.factor(ageYears: ageYears) < 1 ? "Reduced 30% (infant <6 mo)" : ""
-        let fullNote = [note, infantNote, capNote].filter { !$0.isEmpty }.joined(separator: " · ")
+        let fullNote = [note, flatNote, infantNote, capNote].filter { !$0.isEmpty }.joined(separator: " · ")
         return CalcResult(label: rowLabel, value: fmt(lim.maxMg(weightKg: weightKg, ageYears: ageYears), decimals: 0),
                           unit: "mg", note: fullNote, alert: alert)
     }
@@ -937,7 +960,7 @@ struct CalculationEngine {
                 CalcResult(label: "Phenylephrine bolus (1 mcg/kg)", value: fmt(phenylBolus, decimals: 0), unit: "mcg", note: "For acute hypotension"),
                 CalcResult(label: "Ephedrine bolus (max 30 mg in OB)", value: fmt(ephedrineBolus, decimals: 0), unit: "mg", note: "If bradycardia with hypotension"),
                 CalcResult(label: "── LAST MAX DOSES ────────────", value: "", unit: "", note: ""),
-                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine (2.5 mg/kg, ≤175 mg)", note: "⚠ Cardiotoxic", alert: .warning),
+                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine plain (label 175 mg)", note: "⚠ Cardiotoxic", alert: .warning),
                 laMaxRow(LocalAnestheticLimits.ropivacaine, weightKg: wt, label: "Max ropivacaine (3 mg/kg, ≤250 mg)"),
             ] + lipidRows(weightKg: wt)
 
@@ -984,7 +1007,7 @@ struct CalculationEngine {
                 CalcResult(label: "Phenylephrine infusion", value: fmtRange(phenylInfLo, phenylInfHi, decimals: 0), unit: "mcg/min", note: "Titrate to MAP ≥80% baseline"),
                 CalcResult(label: "Oxytocin bolus (slow/diluted)", value: fmt(oxytocinBolus, decimals: 0), unit: "IU", note: "Dilute; give slowly", alert: .caution),
                 CalcResult(label: "Tranexamic acid", value: fmt(txaMg, decimals: 0), unit: "mg IV", note: "1 g over 10 min for PPH"),
-                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine (2.5 mg/kg mat. wt, ≤175 mg)", note: "LAST risk — know location of lipid emulsion", alert: .warning),
+                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine plain (label 175 mg)", note: "LAST risk — know location of lipid emulsion", alert: .warning),
             ] + lipidRows(weightKg: wt, includeInfusion: false, includeMax: false)
 
         case .thoracicEpidural:
@@ -1025,7 +1048,7 @@ struct CalculationEngine {
                 CalcResult(label: "Ephedrine bolus (0.1 mg/kg)", value: fmt(min(50, wt * 0.1), decimals: 0), unit: "mg", note: "If bradycardia accompanies hypotension"),
                 CalcResult(label: "── LAST DOSES ───────────────", value: "", unit: "", note: ""),
                 laMaxRow(LocalAnestheticLimits.lidocaineEpi, weightKg: wt, label: "Max lidocaine + epi (7 mg/kg, ≤500 mg)"),
-                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine (2.5 mg/kg, ≤175 mg)", note: "⚠ Cardiotoxic", alert: .warning),
+                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine plain (label 175 mg)", note: "⚠ Cardiotoxic", alert: .warning),
             ] + lipidRows(weightKg: wt, includeInfusion: false, includeMax: false)
         }
 

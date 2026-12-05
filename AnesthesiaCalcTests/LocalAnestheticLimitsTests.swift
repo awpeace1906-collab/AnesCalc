@@ -16,8 +16,6 @@ final class LocalAnestheticLimitsTests: XCTestCase {
     func testSeventyKgAdult() {
         XCTAssertEqual(L.lidocainePlain.maxMg(weightKg: 60), 270, accuracy: 0.01)
         XCTAssertEqual(L.lidocaineEpi.maxMg(weightKg: 70), 490, accuracy: 0.01)
-        XCTAssertEqual(L.bupivacainePlain.maxMg(weightKg: 60), 150, accuracy: 0.01)
-        XCTAssertEqual(L.bupivacaineEpi.maxMg(weightKg: 70), 210, accuracy: 0.01)
         XCTAssertEqual(L.ropivacaine.maxMg(weightKg: 70), 210, accuracy: 0.01)
         XCTAssertEqual(L.mepivacaine.maxMg(weightKg: 70), 350, accuracy: 0.01)
         XCTAssertEqual(L.chloroprocainePlain.maxMg(weightKg: 70), 770, accuracy: 0.01)
@@ -37,12 +35,26 @@ final class LocalAnestheticLimitsTests: XCTestCase {
         XCTAssertEqual(L.chloroprocainePlain.maxMg(weightKg: w), 800)
         XCTAssertEqual(L.chloroprocaineEpi.maxMg(weightKg: w), 1000)
         XCTAssertEqual(L.cocaineTopical.maxMg(weightKg: w), 160)
-        for lim in L.all { XCTAssertTrue(lim.isCapped(weightKg: w), lim.name) }
+        for lim in L.all where lim.mgPerKg != nil { XCTAssertTrue(lim.isCapped(weightKg: w), lim.name) }
+    }
+
+    // Bupivacaine follows the label as written: flat 175/225 mg at any adult weight, no mg/kg cap
+    func testBupivacaineFlatLabelMax() {
+        XCTAssertNil(L.bupivacainePlain.mgPerKg)
+        for w in [45.0, 70.0, 120.0] {
+            XCTAssertEqual(L.bupivacainePlain.maxMg(weightKg: w, ageYears: 40), 175)
+            XCTAssertEqual(L.bupivacaineEpi.maxMg(weightKg: w, ageYears: 40), 225)
+            XCTAssertFalse(L.bupivacainePlain.isCapped(weightKg: w))
+        }
+        XCTAssertTrue(L.bupivacainePlain.isNotRecommended(ageYears: 11))
+        XCTAssertFalse(L.bupivacainePlain.isNotRecommended(ageYears: 12))
+        XCTAssertFalse(L.bupivacainePlain.isNotRecommended(ageYears: nil))
+        XCTAssertFalse(L.ropivacaine.isNotRecommended(ageYears: 5))
     }
 
     // Chloroprocaine was 4.5 mg/kg
     func testChloroprocaineUsesLabelValue() {
-        XCTAssertEqual(L.chloroprocainePlain.mgPerKg, 11)
+        XCTAssertEqual(L.chloroprocainePlain.mgPerKg ?? 0, 11)
         XCTAssertEqual(L.chloroprocainePlain.maxMg(weightKg: 50), 550, accuracy: 0.01)
     }
 
@@ -56,9 +68,9 @@ final class LocalAnestheticLimitsTests: XCTestCase {
 
     // Infants <6 months: amides × 0.7; esters unchanged
     func testInfantReduction() {
-        XCTAssertEqual(L.bupivacainePlain.maxMg(weightKg: 5, ageYears: 0.25), 8.75, accuracy: 0.01)
+        XCTAssertEqual(L.ropivacaine.maxMg(weightKg: 5, ageYears: 0.25), 10.5, accuracy: 0.01)
         XCTAssertEqual(L.lidocainePlain.maxMg(weightKg: 5, ageYears: 0.25), 15.75, accuracy: 0.01)
-        XCTAssertEqual(L.bupivacainePlain.maxMg(weightKg: 5, ageYears: 0.5), 12.5, accuracy: 0.01)
+        XCTAssertEqual(L.ropivacaine.maxMg(weightKg: 5, ageYears: 0.5), 15, accuracy: 0.01)
         XCTAssertEqual(L.chloroprocainePlain.maxMg(weightKg: 5, ageYears: 0.25), 55, accuracy: 0.01)
     }
 
