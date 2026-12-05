@@ -737,7 +737,7 @@ struct DrugCardLibrary {
             mechanism: "Long-acting amide LA. Na⁺ channel blockade (voltage-gated, open-state preferential; slow dissociation = 'fast in, slow out'). High lipid solubility and protein binding (96%) — prolonged block. Most cardiotoxic amide.",
             onset: "Slow (high pKa 8.1 → less free base at physiologic pH). Spinal: 5 min; Epidural: 15–25 min",
             duration: "Long — IT 2–4h; epidural variable; peripheral block 8–12h (plain), 12–18h (with epi)",
-            dosing: "Spinal (0.5% isobaric / 0.75% hyperbaric): 5–20 mg (dose varies by level and baricity)\nEpidural analgesia: 0.0625–0.25%; bolus 5–20 mL\nPeripheral nerve block: 0.25–0.5%; MAX 2.5 mg/kg (plain), 3 mg/kg (with epi)\nLAST prevention: stay within max dose limits; have Intralipid immediately available",
+            dosing: "Spinal (0.5% isobaric / 0.75% hyperbaric): 5–20 mg (dose varies by level and baricity)\nEpidural analgesia: 0.0625–0.25%; bolus 5–20 mL\nPeripheral nerve block: 0.25–0.5%; MAX 175 mg (plain), 225 mg (with epi), flat label maximums with no mg/kg on the label; ≤400 mg/24h\nPediatric: label does not recommend <12 y; peds regional dosing per ESRA/ASRA 2018\nLAST prevention: stay within max dose limits; have Intralipid immediately available",
             cautions: [
                 "AEs: LAST (bupivacaine most cardiotoxic amide — refractory VF, wide complex dysrhythmia), CNS toxicity (seizures), high spinal, hypotension, urinary retention, motor block",
                 "CI: Hypersensitivity; IV administration (except Exparel per specific protocol); obstetric paracervical block (0.75%); 0.75% NOT for OB epidural",
@@ -750,7 +750,7 @@ struct DrugCardLibrary {
             colorKey: "local",
             tallManLetters: "BUPivacaine",
             reversal: "Intralipid 20% 1.5 mL/kg IV bolus (LAST); repeat PRN; ACLS",
-            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); COMET Study Group UK, Lancet 2001 (PMID 11454372); UpToDate"),
+            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); COMET Study Group UK, Lancet 2001 (PMID 11454372); Marcaine PI (Pfizer, rev 7/2023); Suresh S et al, Reg Anesth Pain Med 2018 (PMID 29319604); UpToDate"),
 
         DrugCard(
             name: "Ropivacaine", brandName: "Naropin",
@@ -758,7 +758,7 @@ struct DrugCardLibrary {
             mechanism: "Pure S-enantiomer amide LA — same mechanism as bupivacaine but stereoselective cardiac Na⁺ channel binding produces less cardiotoxicity. Intrinsic vasoconstriction (less systemic absorption than lidocaine without epi).",
             onset: "Intermediate — epidural 15–20 min; peripheral block 15–30 min",
             duration: "Epidural 4–6h; peripheral block 8–12h (concentration-dependent)",
-            dosing: "Epidural analgesia: 0.1–0.2%; labor: 0.1% with opioid\nPeripheral nerve block: 0.2–0.5%; MAX 3 mg/kg (MAX ~250 mg)\nLocal infiltration: 0.2–0.5%",
+            dosing: "Epidural analgesia: 0.1–0.2%; labor: 0.1% with opioid\nPeripheral nerve block: 0.2–0.5%; MAX 3 mg/kg, ≤250 mg (label MRHD for nerve block); ≤770 mg/24h\nLocal infiltration: 0.2–0.5%",
             cautions: [
                 "AEs: LAST (less cardiotoxic than bupivacaine but not risk-free), CNS toxicity, hypotension, motor block",
                 "CI: Hypersensitivity; IV administration",
@@ -771,7 +771,7 @@ struct DrugCardLibrary {
             colorKey: "local",
             tallManLetters: "ROPivacaine",
             reversal: "Intralipid 20% 1.5 mL/kg IV for LAST",
-            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Miller's Anesthesia, 9th ed.; UpToDate"),
+            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Naropin PI; Miller's Anesthesia, 9th ed.; UpToDate"),
 
         DrugCard(
             name: "Lidocaine", brandName: "Xylocaine",
@@ -779,7 +779,7 @@ struct DrugCardLibrary {
             mechanism: "Amide LA with intermediate duration. Na⁺ channel blockade — FAST dissociation (lower cardiotoxicity than bupivacaine). Also Class IB antiarrhythmic. Versatile: topical, infiltration, neuraxial, IV adjunct.",
             onset: "Fast (low pKa 7.9 — more free base at physiologic pH). Infiltration 2–5 min; epidural 10–15 min",
             duration: "Infiltration: 45–90 min (plain), 2–4h (with epi). Epidural: 60–90 min. IV systemic: short",
-            dosing: "Infiltration MAX: 4.5 mg/kg plain (300 mg); 7 mg/kg with epi (500 mg)\nIV regional (Bier block): 3 mg/kg (0.5% solution)\nEpidural: 1.5–2%; 15–20 mL\nTopical airway: 4% nebulized or atomized; 4 mg/kg max\nIV adjunct infusion (opioid-sparing): 1–2 mg/kg/hr\nLaryngoscopy blunting: 1.5 mg/kg IV 90 sec before",
+            dosing: "Infiltration MAX: 4.5 mg/kg plain (300 mg); 7 mg/kg with epi (500 mg)\nIV regional (Bier block): 3 mg/kg (0.5% solution; label max 4 mg/kg)\nEpidural: 1.5–2%; 15–20 mL\nTopical airway: 4% nebulized or atomized; 4 mg/kg max\nIV adjunct infusion (opioid-sparing): 1–2 mg/kg/hr\nLaryngoscopy blunting: 1.5 mg/kg IV 90 sec before",
             cautions: [
                 "AEs: LAST (CNS: perioral numbness → tinnitus → visual disturbance → seizures → cardiovascular collapse), TNS with IT use (esp. lithotomy position), cauda equina (repeated intrathecal), methemoglobinemia (high-dose topical)",
                 "CI: Hypersensitivity; Wolff-Parkinson-White with AF (antiarrhythmic use); Stokes-Adams syndrome",
@@ -792,7 +792,7 @@ struct DrugCardLibrary {
             colorKey: "local",
             tallManLetters: "LIDOcaine",
             reversal: "Intralipid 20% 1.5 mL/kg IV for LAST",
-            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Miller's Anesthesia, 9th ed.; Barash, Clinical Anesthesia, 8th ed.; Weibel S et al, Cochrane 2018 (PMID 29864216); UpToDate"),
+            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Miller's Anesthesia, 9th ed.; Barash, Clinical Anesthesia, 8th ed.; Weibel S et al, Cochrane 2018 (PMID 29864216); Xylocaine PI (Fresenius, rev 12/2022); UpToDate"),
 
         // ── LOCAL ANESTHETICS (EXISTING — NOT IN EXCEL) ───────────────────────
         DrugCard(
@@ -825,11 +825,11 @@ struct DrugCardLibrary {
             mechanism: "Bupivacaine encapsulated in multivesicular DepoFoam lipid particles. Slow, sustained release over 72h as lipid layers erode. Provides prolonged local tissue analgesia.",
             onset: "Initial release within 30 min; sustained release 24–72h",
             duration: "Up to 72h (local infiltration); 24–48h (some nerve block indications)",
-            dosing: "Infiltration: 266 mg (20 mL) diluted with up to 280 mL NS. Interscalene: 133 mg (10 mL) diluted. TAP block: 266 mg (20 mL). NOT for spinal or epidural. Do NOT mix with bupivacaine HCl — accelerates release.",
+            dosing: "Infiltration: up to 266 mg (20 mL), may expand with NS. Interscalene: 133 mg (10 mL). Sciatic (popliteal fossa): 133 mg. Adductor canal: 133 mg admixed with 50 mg 0.5% bupivacaine HCl. TAP block 266 mg is off-label. Pediatric (6 to <17 y) infiltration: 4 mg/kg, ≤266 mg. NOT for spinal or epidural. Bupivacaine HCl may be admixed only at ≤1:2 (mg bupivacaine HCl : mg Exparel); after lidocaine or other non-bupivacaine LA, wait ≥20 min; avoid other LAs for 96h after Exparel.",
             cautions: ["High cost — justify with anticipated analgesic benefit vs. multimodal alternatives", "NOT for neuraxial (intrathecal/epidural) — not approved, potentially neurotoxic", "Same LAST toxicity profile as bupivacaine — monitor accordingly", "Do NOT add epinephrine (increases release rate, reduces duration)"],
             pearls: ["Best evidence for infiltration analgesia in hip arthroplasty, bunionectomy, hemorrhoidectomy, C-section wound infiltration", "TAP block application popular for abdominal surgery opioid-sparing — no catheter required", "Insurance/cost often limit use — ensure prior authorization in elective settings"],
             colorKey: "local",
-            source: "Manufacturer PI (Exparel); UpToDate"),
+            source: "Exparel PI (rev 11/2023); UpToDate"),
 
         DrugCard(
             name: "Ropivacaine (Epidural/Nerve Block)", brandName: "Naropin",
@@ -837,7 +837,7 @@ struct DrugCardLibrary {
             mechanism: "Pure S-enantiomer amide LA. Preferential sensory > motor block — ideal for epidural analgesia and continuous nerve block catheters. Better cardiac safety profile than bupivacaine.",
             onset: "Epidural: 15–20 min. Peripheral nerve block: 15–30 min.",
             duration: "Epidural: 3–5h. Peripheral nerve block: 6–12h.",
-            dosing: "Max dose: 3 mg/kg (225 mg). Epidural: 0.1–0.2% for analgesia; 0.5–1% for surgical block. Peripheral nerve block: 0.375–0.75%. Thoracic epidural infusion: 0.2% at 5–10 mL/hr.",
+            dosing: "Max dose: 3 mg/kg, ≤250 mg (label MRHD for nerve block); ≤770 mg/24h. Epidural: 0.1–0.2% for analgesia; 0.5–1% for surgical block. Peripheral nerve block: 0.375–0.75%. Thoracic epidural infusion: 0.2% at 5–10 mL/hr.",
             cautions: ["Still cardiotoxic in overdose — less so than bupivacaine but LAST remains a risk", "Intrinsic vasoconstriction means epinephrine provides less additional benefit vs. lidocaine", "Slower onset than lidocaine — plan block timing accordingly"],
             pearls: ["Preferred for continuous nerve block catheters — less motor block than bupivacaine at equivalent sensory dose", "Thoracic epidurals: preserves respiratory muscle function better than equipotent bupivacaine", "0.2% provides differential sensory > motor block ideal for postop epidural infusions"],
             colorKey: "local",
@@ -849,11 +849,11 @@ struct DrugCardLibrary {
             mechanism: "Amide LA. Intermediate potency and duration. Less vasodilation than lidocaine — intrinsic vasoconstriction gives slightly longer duration without epinephrine.",
             onset: "Faster than bupivacaine; similar to lidocaine. Infiltration: 3–5 min. Peripheral block: 10–20 min.",
             duration: "Infiltration plain: 90–150 min. With epi: 3–4h. Peripheral nerve block: 2–5h.",
-            dosing: "Max plain: 5 mg/kg (300 mg). Max with epi: 7 mg/kg (500 mg). Peripheral nerve block: 1–1.5%. Dental: 3% plain or 2% with 1:20,000 levonordefrin.",
+            dosing: "Max: 5 mg/kg, ≤400 mg single adult dose; ≤1000 mg/24h. Pediatric ≤5–6 mg/kg. No US injectable mepivacaine with epi; label: 7 mg/kg (550 mg) has been given but is not recommended. Peripheral nerve block: 1–1.5%. Dental: 3% plain or 2% with 1:20,000 levonordefrin.",
             cautions: ["Neonatal toxicity — crosses placenta and slowly metabolized by neonates; avoid in obstetric use", "Standard LAST risk profile — monitor CNS/cardiac symptoms", "NOT for OB paracervical or epidural (prolonged neonatal half-life)"],
             pearls: ["Good choice for outpatient peripheral nerve blocks — intermediate duration without prolonged motor block", "Faster onset than bupivacaine with longer duration than plain lidocaine", "Dental anesthesia standard in the US — 3% cartridges widely used"],
             colorKey: "local",
-            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); UpToDate"),
+            source: "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Polocaine PI; UpToDate"),
 
         DrugCard(
             name: "Chloroprocaine (NESACAINE)", brandName: "Nesacaine",
@@ -861,11 +861,11 @@ struct DrugCardLibrary {
             mechanism: "Ester LA hydrolyzed rapidly by plasma cholinesterase (t½ ~25 sec) — lowest systemic toxicity of all clinical LAs. Minimal placental transfer — ideal for OB epidural extension.",
             onset: "Rapid — epidural onset 5–10 min. Infiltration: 2–5 min.",
             duration: "Very short — 30–60 min epidural. 30–45 min infiltration.",
-            dosing: "Epidural extension for C-section: 3% chloroprocaine 15–20 mL (fastest epidural LA onset). Epidural test dose: 3 mL 3%. NOT recommended for spinal without preservative-free formulation.",
+            dosing: "MAX: 11 mg/kg, ≤800 mg (plain); 14 mg/kg, ≤1000 mg (with epi 1:200,000). Pediatric ≤11 mg/kg.\nEpidural extension for C-section: 3% chloroprocaine 15–20 mL (450–600 mg) (fastest epidural LA onset). Epidural test dose: 3 mL 3%. NOT recommended for spinal without preservative-free formulation.",
             cautions: ["Preservative (bisulfite/EDTA) formulations: historical neurotoxicity — use preservative-free for neuraxial", "Antagonizes epidural opioids — receptor competition; wait 30+ min before neuraxial opioid after chloroprocaine epidural", "Tachyphylaxis develops faster than with other LAs", "EDTA-containing formulations may cause hypocalcemia (chelation)"],
             pearls: ["Drug of choice for urgent epidural extension in OB — fastest onset of any epidural LA (5–10 min to T4)", "Minimal placental transfer — ideal when rapid fetal delivery required", "After chloroprocaine epidural, wait ≥30 min before epidural opioid due to receptor antagonism"],
             colorKey: "local",
-            source: "Barash, Clinical Anesthesia, 8th ed.; Chestnut's Obstetric Anesthesia, 6th ed.; UpToDate"),
+            source: "Nesacaine PI; Barash, Clinical Anesthesia, 8th ed.; Chestnut's Obstetric Anesthesia, 6th ed.; UpToDate"),
 
         DrugCard(
             name: "Tetracaine", brandName: "Pontocaine",
@@ -885,11 +885,11 @@ struct DrugCardLibrary {
             mechanism: "Naturally occurring ester LA. Dual mechanism: Na⁺ channel blockade (LA analgesia) + catecholamine reuptake inhibition (sympathomimetic vasoconstriction). Only LA with intrinsic vasoconstrictive properties.",
             onset: "Topical nasal/airway: 2–5 min",
             duration: "30–60 min topical",
-            dosing: "Topical ONLY: 4% solution for ENT/nasal (MAX 3 mg/kg, absolute max 200 mg). Soaked pledgets or spray. NOT for infiltration, epidural, or spinal.",
+            dosing: "Topical ONLY: 4% solution for ENT/nasal (MAX 3 mg/kg, ≤160 mg per procedure; labeled for adults). Soaked pledgets or spray. NOT for infiltration, epidural, or spinal.",
             cautions: ["Potent CNS stimulant — tachycardia, hypertension, dysrhythmias", "ABSOLUTE CI: MAOIs — hypertensive crisis", "CI: CAD, severe HTN, hyperthyroidism", "Schedule II — strict institutional controls; urine drug screen positive after clinical use"],
             pearls: ["Irreplaceable in ENT: only LA with intrinsic vasoconstriction — simultaneous analgesia and bloodless surgical field", "Alternative: oxymetazoline (vasoconstriction) + lidocaine (analgesia) as two separate agents", "Document clinical use in chart — urine screen will be positive for benzoylecgonine"],
             colorKey: "local",
-            source: "Miller's Anesthesia, 9th ed.; UpToDate"),
+            source: "Goprelto PI (2023); Numbrino PI; Miller's Anesthesia, 9th ed.; UpToDate"),
 
         // ── EMERGENCY ─────────────────────────────────────────────────────────
         DrugCard(
