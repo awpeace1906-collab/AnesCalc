@@ -25,6 +25,95 @@ struct CalcSection {
     var results: [CalcResult]
 }
 
+// MARK: - Local Anesthetic Maximum Doses
+//
+// Single-dose maximums: mg/kg × actual body weight (Andrew's pick 12/2026), never above the absolute ceiling.
+// Before this change AnesCalc scaled mg/kg with weight forever (e.g. 120 kg lidocaine
+// plain showed 540 mg against a 300 mg labeled max). Values and sources:
+// docs/local-anesthetic-max-doses.md
+
+struct LocalAnestheticLimit {
+    let name: String
+    let mgPerKg: Double
+    let ceilingMg: Double
+    var isAmide: Bool = true
+    let source: String
+
+    /// Infants under 6 months: amide maximums reduced by 30% (AAPD 2025 / Coté 2019).
+    /// AAP/AAPD joint guideline, picked 12/2026 as the leading expert opinion; matches the Kairos
+    /// la-max-dosing kit. El-Boghdadly 2018 (15% under 4 months) was not used.
+    static let infantAgeYears = 0.5
+    static let infantFactor = 0.7
+
+    func factor(ageYears: Double?) -> Double {
+        guard isAmide, let age = ageYears, age < LocalAnestheticLimit.infantAgeYears else { return 1 }
+        return LocalAnestheticLimit.infantFactor
+    }
+
+    /// Weight-based dose before the ceiling is applied.
+    func weightBasedMg(weightKg: Double, ageYears: Double? = nil) -> Double {
+        max(0, weightKg) * mgPerKg * factor(ageYears: ageYears)
+    }
+
+    /// Absolute ceiling (reduced with the same infant factor).
+    func effectiveCeilingMg(ageYears: Double?) -> Double { ceilingMg * factor(ageYears: ageYears) }
+
+    /// Maximum single dose: mg/kg × weight, capped at the absolute ceiling.
+    func maxMg(weightKg: Double, ageYears: Double? = nil) -> Double {
+        min(weightBasedMg(weightKg: weightKg, ageYears: ageYears), effectiveCeilingMg(ageYears: ageYears))
+    }
+
+    /// True when the absolute ceiling, not the mg/kg figure, sets the max.
+    func isCapped(weightKg: Double, ageYears: Double? = nil) -> Bool {
+        weightBasedMg(weightKg: weightKg, ageYears: ageYears) > effectiveCeilingMg(ageYears: ageYears)
+    }
+}
+
+enum LocalAnestheticLimits {
+    // Xylocaine PI (Fresenius, rev 12/2022): 4.5 mg/kg ≤300 mg plain; 7 mg/kg ≤500 mg with epi
+    static let lidocainePlain = LocalAnestheticLimit(name: "Lidocaine plain", mgPerKg: 4.5, ceilingMg: 300, source: "Xylocaine PI")
+    static let lidocaineEpi   = LocalAnestheticLimit(name: "Lidocaine with epi", mgPerKg: 7, ceilingMg: 500, source: "Xylocaine PI")
+    // Marcaine PI (Pfizer, rev 7/2023): 175 mg plain, 225 mg with epi, ≤400 mg/24 h.
+    // The label gives no mg/kg. 2.5 mg/kg is the 175 mg label ceiling per kg at 70 kg (Andrew's pick
+    // 12/2026: follow the label); El-Boghdadly 2018's 2 mg/kg was not used.
+    static let bupivacainePlain = LocalAnestheticLimit(name: "Bupivacaine plain", mgPerKg: 2.5, ceilingMg: 175, source: "Marcaine PI; Miller's 9th ed.")
+    static let bupivacaineEpi   = LocalAnestheticLimit(name: "Bupivacaine with epi", mgPerKg: 3, ceilingMg: 225, source: "Marcaine PI; Miller's 9th ed.")
+    // Naropin PI: MRHD 250 mg for nerve block (770 mg/24 h epidural). No mg/kg on label.
+    static let ropivacaine = LocalAnestheticLimit(name: "Ropivacaine", mgPerKg: 3, ceilingMg: 250, source: "Naropin PI; Miller's 9th ed.")
+    // Polocaine PI: single adult dose ≤400 mg; peds ≤5–6 mg/kg; ≤1000 mg/24 h.
+    static let mepivacaine = LocalAnestheticLimit(name: "Mepivacaine", mgPerKg: 5, ceilingMg: 400, source: "Polocaine PI")
+    // Nesacaine PI: 11 mg/kg ≤800 mg plain; 14 mg/kg ≤1000 mg with epi 1:200,000.
+    static let chloroprocainePlain = LocalAnestheticLimit(name: "Chloroprocaine plain", mgPerKg: 11, ceilingMg: 800, isAmide: false, source: "Nesacaine PI")
+    static let chloroprocaineEpi   = LocalAnestheticLimit(name: "Chloroprocaine with epi", mgPerKg: 14, ceilingMg: 1000, isAmide: false, source: "Nesacaine PI")
+    // Goprelto PI (2023) / Numbrino PI: ≤160 mg or 3 mg/kg per procedure, topical nasal only.
+    static let cocaineTopical = LocalAnestheticLimit(name: "Cocaine topical", mgPerKg: 3, ceilingMg: 160, isAmide: false, source: "Goprelto PI; Numbrino PI")
+
+    static let all: [LocalAnestheticLimit] = [
+        lidocainePlain, lidocaineEpi, bupivacainePlain, bupivacaineEpi, ropivacaine,
+        mepivacaine, chloroprocainePlain, chloroprocaineEpi, cocaineTopical,
+    ]
+}
+
+// MARK: - Lipid Emulsion 20% for LAST
+//
+// ASRA LAST checklist 2020 (Neal JM et al, Reg Anesth Pain Med 2021, PMID 33148630) and
+// ASRA Third Practice Advisory 2017 (Neal JM et al, Reg Anesth Pain Med 2018, PMID 29356773):
+//   >70 kg: bolus ~100 mL over 2–3 min, then ~200–250 mL over 15–20 min
+//   ≤70 kg: bolus 1.5 mL/kg over 2–3 min, then 0.25 mL/kg/min
+//   Unstable: repeat bolus once or twice and double the infusion. Max ~12 mL/kg.
+//   Continue ≥15 min after hemodynamic stability (checklist 2020).
+
+struct LipidRescue {
+    let weightKg: Double
+
+    var isFixedDose: Bool { weightKg > 70 }
+    var bolusML: Double { isFixedDose ? 100 : 1.5 * max(0, weightKg) }
+    /// mL/min for patients ≤70 kg. Patients >70 kg get a fixed 200–250 mL over 15–20 min.
+    var infusionMLPerMin: Double { isFixedDose ? 250.0 / 17.5 : 0.25 * max(0, weightKg) }
+    var maxTotalML: Double { 12 * max(0, weightKg) }
+}
+
+
 // MARK: - Engine
 
 struct CalculationEngine {
@@ -112,6 +201,49 @@ struct CalculationEngine {
 
     func fmtRange(_ lo: Double, _ hi: Double, decimals: Int = 1) -> String {
         "\(fmt(lo, decimals: decimals)) – \(fmt(hi, decimals: decimals))"
+    }
+
+    // ── Local anesthetic helpers ──────────────────────────────────────────────
+
+    /// "4.5" or "7" — drops a trailing ".0" for mg/kg labels.
+    func fmtTrim(_ v: Double) -> String {
+        v == v.rounded() ? fmt(v, decimals: 0) : fmt(v, decimals: 1)
+    }
+
+    /// One max-dose row: mg/kg × weight, capped at the absolute ceiling, with a note when capped.
+    func laMaxRow(_ lim: LocalAnestheticLimit, weightKg: Double, ageYears: Double? = nil, label: String? = nil,
+                  note: String = "", alert: AlertLevel = .normal) -> CalcResult {
+        let rowLabel = label ?? "\(lim.name) max (\(fmtTrim(lim.mgPerKg)) mg/kg, ≤\(fmt(lim.ceilingMg, decimals: 0)) mg)"
+        let ceiling = lim.effectiveCeilingMg(ageYears: ageYears)
+        let capNote = lim.isCapped(weightKg: weightKg, ageYears: ageYears)
+            ? "Capped at \(fmt(ceiling, decimals: 0)) mg absolute max (\(fmtTrim(lim.mgPerKg)) mg/kg would give \(fmt(lim.weightBasedMg(weightKg: weightKg, ageYears: ageYears), decimals: 0)) mg)"
+            : ""
+        let infantNote = lim.factor(ageYears: ageYears) < 1 ? "Reduced 30% (infant <6 mo)" : ""
+        let fullNote = [note, infantNote, capNote].filter { !$0.isEmpty }.joined(separator: " · ")
+        return CalcResult(label: rowLabel, value: fmt(lim.maxMg(weightKg: weightKg, ageYears: ageYears), decimals: 0),
+                          unit: "mg", note: fullNote, alert: alert)
+    }
+
+    /// Lipid emulsion 20% rows (ASRA LAST checklist 2020).
+    func lipidRows(weightKg: Double, includeInfusion: Bool = true, includeMax: Bool = true) -> [CalcResult] {
+        let lr = LipidRescue(weightKg: weightKg)
+        var rows: [CalcResult] = [
+            CalcResult(label: lr.isFixedDose ? "Lipid 20% — LAST bolus (>70 kg: ~100 mL)" : "Lipid 20% — LAST bolus (1.5 mL/kg)",
+                       value: fmt(lr.bolusML, decimals: 0), unit: "mL",
+                       note: "IV over 2–3 min; if still unstable repeat bolus once or twice", alert: .critical),
+        ]
+        if includeInfusion {
+            rows.append(lr.isFixedDose
+                ? CalcResult(label: "Lipid 20% — LAST infusion (>70 kg)", value: "200 – 250", unit: "mL over 15–20 min",
+                             note: "Double rate if unstable; continue ≥15 min after stability", alert: .critical)
+                : CalcResult(label: "Lipid 20% — LAST infusion (0.25 mL/kg/min)", value: fmt(lr.infusionMLPerMin, decimals: 1), unit: "mL/min",
+                             note: "Double rate if unstable; continue ≥15 min after stability", alert: .critical))
+        }
+        if includeMax {
+            rows.append(CalcResult(label: "Lipid 20% — max total (~12 mL/kg)", value: fmt(lr.maxTotalML, decimals: 0), unit: "mL",
+                                   note: "Upper limit for initial dosing", alert: .warning))
+        }
+        return rows
     }
 
     // ── Build all sections ────────────────────────────────────────────────────
@@ -427,34 +559,70 @@ struct CalculationEngine {
     }
 
     // ── 10. Local anesthetics ────────────────────────────────────────────────
+    // v2.1: absolute ceilings on every max dose; chloroprocaine 11 mg/kg (was 4.5);
+    // cocaine ≤160 mg (was 200); lipid dosing per ASRA 2020 checklist.
     func localAnesthetics() -> CalcSection {
-        return CalcSection(title: "Local Anesthetics & Regional", icon: "cross.vial.fill", colorKey: "section10", results: [
-            CalcResult(label: "Lidocaine plain max (4.5 mg/kg)", value: fmt(p.weight * 4.5, decimals: 0), unit: "mg", note: "Titrate conservatively"),
-            CalcResult(label: "Lidocaine with epinephrine max (7 mg/kg)", value: fmt(p.weight * 7, decimals: 0), unit: "mg", note: ""),
-            CalcResult(label: "Bupivacaine plain max (2.5 mg/kg)", value: fmt(p.weight * 2.5, decimals: 0), unit: "mg", note: "Cardiotoxic; never IV bolus", alert: .caution),
-            CalcResult(label: "Bupivacaine with epi max (3 mg/kg)", value: fmt(p.weight * 3, decimals: 0), unit: "mg", note: ""),
-            CalcResult(label: "Ropivacaine max (3 mg/kg)", value: fmt(p.weight * 3, decimals: 0), unit: "mg", note: "Less cardiotoxic than bupivacaine"),
-            CalcResult(label: "Mepivacaine plain max (5 mg/kg)", value: fmt(p.weight * 5, decimals: 0), unit: "mg", note: ""),
-            CalcResult(label: "Mepivacaine with epi max (7 mg/kg)", value: fmt(p.weight * 7, decimals: 0), unit: "mg", note: ""),
-            CalcResult(label: "Intralipid 20% — LAST bolus (1.5 mL/kg)", value: fmt(p.weight * 1.5, decimals: 0), unit: "mL", note: "IV over 1 min; repeat ×3 q3–5 min", alert: .critical),
-            CalcResult(label: "Intralipid 20% — LAST infusion (0.25 mL/kg/min)", value: fmt(p.weight * 0.25, decimals: 1), unit: "mL/min", note: "Continue 30–60 min after ROSC", alert: .critical),
+        let w = p.weight
+        let a = p.age
+        let L = LocalAnestheticLimits.self
+        let chloroMax = L.chloroprocainePlain.maxMg(weightKg: w)
+        let chloroLoMg = 15.0 * 30.0   // 15 mL of 3% (30 mg/mL)
+        let chloroHiMg = 20.0 * 30.0   // 20 mL of 3%
+        let chloroAlert: AlertLevel = chloroHiMg > chloroMax ? .warning : .normal
+        let chloroNote = chloroHiMg > chloroMax
+            ? "⚠ 20 mL (600 mg) exceeds this patient's max of \(fmt(chloroMax, decimals: 0)) mg — limit to \(fmt(floor(chloroMax / 30), decimals: 0)) mL"
+            : "Fastest epidural onset 5–10 min; max \(fmt(chloroMax, decimals: 0)) mg (11 mg/kg, ≤800 mg)"
+
+        var results: [CalcResult] = [
+            laMaxRow(L.lidocainePlain, weightKg: w, ageYears: a, note: "Titrate conservatively"),
+            laMaxRow(L.lidocaineEpi, weightKg: w, ageYears: a),
+            laMaxRow(L.bupivacainePlain, weightKg: w, ageYears: a, note: "Cardiotoxic; never IV bolus", alert: .caution),
+            laMaxRow(L.bupivacaineEpi, weightKg: w, ageYears: a),
+            laMaxRow(L.ropivacaine, weightKg: w, ageYears: a, note: "Label MRHD 250 mg for nerve block; less cardiotoxic than bupivacaine"),
+            laMaxRow(L.mepivacaine, weightKg: w, ageYears: a, note: "Label: single adult dose ≤400 mg; ≤1000 mg/24 h"),
+            CalcResult(label: "Mepivacaine with epi", value: "—", unit: "", note: "No US injectable product; label says 7 mg/kg (550 mg) is not recommended"),
+            laMaxRow(L.chloroprocainePlain, weightKg: w, ageYears: a, note: "Ester; plasma cholinesterase"),
+            laMaxRow(L.chloroprocaineEpi, weightKg: w, ageYears: a, note: "Epinephrine 1:200,000"),
+            CalcResult(label: "Two or more agents", value: "Additive", unit: "", note: "Toxicity is additive (de Jong & Bonin 1981): keep the sum of each agent's fraction of its max ≤ 1", alert: .caution),
+        ]
+        if bmi >= 30 {
+            results.append(CalcResult(label: "BMI ≥30 — consider lean body weight", value: fmt(lbw, decimals: 0), unit: "kg LBW",
+                                      note: "Maxes above use actual weight; ASRA 2017 advises lean body weight for truncal blocks", alert: .caution))
+        }
+        if p.age < 0.5 {
+            results.append(CalcResult(label: "⚠ Infant <6 months", value: "—", unit: "",
+                                      note: "Amide maxes above reduced 30% (AAPD/Coté); LAST rate ~6× higher than older children (ASRA 2017)", alert: .warning))
+        }
+        if p.age < 12 {
+            results.append(CalcResult(label: "Pediatric (<12 y)", value: "—", unit: "",
+                                      note: "Labels: bupivacaine not recommended <12 y; ropivacaine not established; mepivacaine ≤5–6 mg/kg. Peds block doses: ESRA/ASRA 2018", alert: .caution))
+        }
+        results += lipidRows(weightKg: w)
+        results += [
             CalcResult(label: "── BUPIVACAINE HYPERBARIC 0.75% ─", value: "", unit: "", note: ""),
             CalcResult(label: "Spinal — C-section standard", value: "1.5", unit: "mL", note: "11.25 mg + fentanyl 15–25 mcg + morphine 100–200 mcg"),
             CalcResult(label: "Spinal — lower extremity surgery", value: "1.2 – 2.0", unit: "mL", note: "9–15 mg; level dependent"),
             CalcResult(label: "Saddle block (perineal procedures)", value: "0.5", unit: "mL", note: "3.75 mg; seated position maintained 5 min"),
             CalcResult(label: "── LIPOSOMAL BUPIVACAINE (EXPAREL®) ─", value: "", unit: "", note: ""),
-            CalcResult(label: "Wound infiltration (fixed 266 mg)", value: "266", unit: "mg", note: "20 mL; dilute with up to 280 mL NS; ~72h duration"),
+            CalcResult(label: "Wound infiltration (max 266 mg)", value: "266", unit: "mg", note: "20 mL; may expand with NS; ~72h duration"),
             CalcResult(label: "Interscalene block (133 mg)", value: "133", unit: "mg", note: "10 mL; 24–48h shoulder analgesia"),
-            CalcResult(label: "TAP block (266 mg)", value: "266", unit: "mg", note: "20 mL; abdominal surgery opioid-sparing"),
-            CalcResult(label: "⚠ NOT for neuraxial (IT/epidural) use", value: "—", unit: "", note: "Not approved; potentially neurotoxic", alert: .critical),
-            CalcResult(label: "⚠ Do NOT mix with plain bupivacaine HCl", value: "—", unit: "", note: "Accelerates drug release; reduces duration", alert: .warning),
+            CalcResult(label: "Sciatic (popliteal) or adductor canal (133 mg)", value: "133", unit: "mg", note: "Adductor canal: admixed with 50 mg 0.5% bupivacaine HCl"),
+            CalcResult(label: "TAP block (266 mg)", value: "266", unit: "mg", note: "Off-label (not in US label); abdominal surgery opioid-sparing"),
+        ]
+        if p.age >= 6 && p.age < 17 {
+            results.append(CalcResult(label: "Pediatric infiltration (4 mg/kg, ≤266 mg)", value: fmt(min(266, w * 4), decimals: 0), unit: "mg", note: "Label: ages 6 to <17 y"))
+        }
+        results += [
+            CalcResult(label: "⚠ NOT for neuraxial (IT/epidural) use", value: "—", unit: "", note: "Not evaluated; not recommended by label", alert: .critical),
+            CalcResult(label: "⚠ Bupivacaine HCl admixture ≤1:2 (mg)", value: "—", unit: "", note: "Give ≥20 min after other LAs; avoid other LAs for 96 h after Exparel", alert: .warning),
             CalcResult(label: "── CHLOROPROCAINE 3% ─────────", value: "", unit: "", note: ""),
-            CalcResult(label: "Epidural extension for C-section", value: "15 – 20", unit: "mL", note: "Fastest epidural onset 5–10 min; \(fmt(p.weight * 4.5, decimals: 0)) mg max"),
+            CalcResult(label: "Epidural extension for C-section (15–20 mL)", value: fmtRange(chloroLoMg, chloroHiMg, decimals: 0), unit: "mg", note: chloroNote, alert: chloroAlert),
             CalcResult(label: "⚠ Wait ≥30 min before epidural opioid", value: "—", unit: "", note: "Chloroprocaine antagonizes opioid receptors neuraxially", alert: .caution),
-            CalcResult(label: "── COCAINE 4–10% (TOPICAL ONLY) ─", value: "", unit: "", note: ""),
-            CalcResult(label: "Topical max (3 mg/kg; max 200 mg)", value: fmt(min(200, p.weight * 3.0), decimals: 0), unit: "mg", note: "ENT/nasal procedures — pledgets or spray ONLY"),
+            CalcResult(label: "── COCAINE 4% (TOPICAL ONLY) ─", value: "", unit: "", note: ""),
+            laMaxRow(L.cocaineTopical, weightKg: w, label: "Topical max (3 mg/kg; ≤160 mg)", note: "Per procedure; ENT/nasal pledgets only; label: adults (≤17 y not evaluated)"),
             CalcResult(label: "⚠ NOT for injection", value: "—", unit: "", note: "Topical application ONLY; CI: MAOIs; caution CAD/HTN", alert: .critical),
-        ])
+        ]
+        return CalcSection(title: "Local Anesthetics & Regional", icon: "cross.vial.fill", colorKey: "section10", results: results)
     }
 
     // ── 11. PONV ─────────────────────────────────────────────────────────────
@@ -726,11 +894,10 @@ struct CalculationEngine {
         let thoracInfHiMlHr: Double = 10.0
         let thoracInfLoMg   = thoracInfLoMlHr * 2.0
         let thoracInfHiMg   = thoracInfHiMlHr * 2.0
-        let lastBupiMax = wt * 2.5
-        let lastRopiMax = wt * 3.0
-        let lastLidoMax = wt * 4.5
-        let intralipidBolus = wt * 1.5
-        let intralipidInf   = wt * 0.25
+        // v2.1: absolute ceilings (see LocalAnestheticLimits)
+        let lastLidoEpiMax = LocalAnestheticLimits.lidocaineEpi.maxMg(weightKg: wt)
+        let lumbarLidoLoMg = 15.0 * 20.0   // 15 mL of 2%
+        let lumbarLidoHiMg = 20.0 * 20.0   // 20 mL of 2%
         let phenylInfLo = wt * 0.5
         let phenylInfHi = wt * 1.5
         let phenylBolus = wt * 1.0
@@ -770,11 +937,9 @@ struct CalculationEngine {
                 CalcResult(label: "Phenylephrine bolus (1 mcg/kg)", value: fmt(phenylBolus, decimals: 0), unit: "mcg", note: "For acute hypotension"),
                 CalcResult(label: "Ephedrine bolus (max 30 mg in OB)", value: fmt(ephedrineBolus, decimals: 0), unit: "mg", note: "If bradycardia with hypotension"),
                 CalcResult(label: "── LAST MAX DOSES ────────────", value: "", unit: "", note: ""),
-                CalcResult(label: "Max bupivacaine (2.5 mg/kg)", value: fmt(lastBupiMax, decimals: 0), unit: "mg", note: "⚠ Cardiotoxic", alert: .warning),
-                CalcResult(label: "Max ropivacaine (3 mg/kg)", value: fmt(lastRopiMax, decimals: 0), unit: "mg", note: ""),
-                CalcResult(label: "Intralipid 20% — LAST bolus (1.5 mL/kg)", value: fmt(intralipidBolus, decimals: 0), unit: "mL", note: "IV bolus; repeat ×3 q3–5 min", alert: .critical),
-                CalcResult(label: "Intralipid 20% — LAST infusion (0.25 mL/kg/min)", value: fmt(intralipidInf, decimals: 1), unit: "mL/min", note: "Continue 30–60 min after ROSC", alert: .critical),
-            ]
+                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine (2.5 mg/kg, ≤175 mg)", note: "⚠ Cardiotoxic", alert: .warning),
+                laMaxRow(LocalAnestheticLimits.ropivacaine, weightKg: wt, label: "Max ropivacaine (3 mg/kg, ≤250 mg)"),
+            ] + lipidRows(weightKg: wt)
 
         case .csectionSpinal:
             results = [
@@ -803,7 +968,11 @@ struct CalculationEngine {
             results = [
                 CalcResult(label: "── EPIDURAL EXTENSION FOR C/S ─", value: "", unit: "", note: ""),
                 CalcResult(label: "Lidocaine 2% + epi 1:200k volume", value: fmt(csEpiVolLido, decimals: 0), unit: "mL", note: "First-line for urgent extension"),
-                CalcResult(label: "Lidocaine 2% total dose", value: fmt(csEpiLidoMg, decimals: 0), unit: "mg", note: "2% = 20 mg/mL"),
+                CalcResult(label: "Lidocaine 2% total dose", value: fmt(csEpiLidoMg, decimals: 0), unit: "mg",
+                           note: csEpiLidoMg > lastLidoEpiMax
+                               ? "⚠ Exceeds max with epi \(fmt(lastLidoEpiMax, decimals: 0)) mg (7 mg/kg, ≤500 mg) — limit to \(fmt(floor(lastLidoEpiMax / 20), decimals: 0)) mL"
+                               : "2% = 20 mg/mL; max with epi \(fmt(lastLidoEpiMax, decimals: 0)) mg",
+                           alert: csEpiLidoMg > lastLidoEpiMax ? .warning : .normal),
                 CalcResult(label: "Epinephrine in solution", value: fmt(csEpiEpiMcg, decimals: 0), unit: "mcg", note: "1:200,000 = 5 mcg/mL"),
                 CalcResult(label: "Sodium bicarbonate 8.4% (alkalinize)", value: fmt(csEpiBicarbMl, decimals: 0), unit: "mL", note: "Add to lido/epi; speeds onset by 2–3 min"),
                 CalcResult(label: "Fentanyl epidural adjunct", value: fmt(csEpiFentMcg, decimals: 0), unit: "mcg", note: "100 mcg improves quality of block"),
@@ -815,9 +984,8 @@ struct CalculationEngine {
                 CalcResult(label: "Phenylephrine infusion", value: fmtRange(phenylInfLo, phenylInfHi, decimals: 0), unit: "mcg/min", note: "Titrate to MAP ≥80% baseline"),
                 CalcResult(label: "Oxytocin bolus (slow/diluted)", value: fmt(oxytocinBolus, decimals: 0), unit: "IU", note: "Dilute; give slowly", alert: .caution),
                 CalcResult(label: "Tranexamic acid", value: fmt(txaMg, decimals: 0), unit: "mg IV", note: "1 g over 10 min for PPH"),
-                CalcResult(label: "Max bupivacaine (2.5 mg/kg mat. wt)", value: fmt(lastBupiMax, decimals: 0), unit: "mg", note: "LAST risk — know location of intralipid", alert: .warning),
-                CalcResult(label: "Intralipid 20% — LAST bolus", value: fmt(intralipidBolus, decimals: 0), unit: "mL", note: "1.5 mL/kg IV — have immediately available", alert: .critical),
-            ]
+                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine (2.5 mg/kg mat. wt, ≤175 mg)", note: "LAST risk — know location of lipid emulsion", alert: .warning),
+            ] + lipidRows(weightKg: wt, includeInfusion: false, includeMax: false)
 
         case .thoracicEpidural:
             results = [
@@ -834,15 +1002,18 @@ struct CalculationEngine {
                 CalcResult(label: "── HYPOTENSION MGMT ─────────", value: "", unit: "", note: ""),
                 CalcResult(label: "Phenylephrine infusion", value: fmtRange(phenylInfLo, phenylInfHi, decimals: 0), unit: "mcg/min", note: "Sympathetic blockade → systemic vasodilation"),
                 CalcResult(label: "Norepinephrine infusion (alternative)", value: fmt(p.maternalWeightKg * 0.05, decimals: 2), unit: "mcg/min", note: "Start low; titrate to MAP target"),
-                CalcResult(label: "Max ropivacaine (3 mg/kg)", value: fmt(lastRopiMax, decimals: 0), unit: "mg", note: "LAST surveillance throughout"),
-                CalcResult(label: "Intralipid 20% — LAST bolus", value: fmt(intralipidBolus, decimals: 0), unit: "mL", note: "1.5 mL/kg; have immediately available", alert: .critical),
-            ]
+                laMaxRow(LocalAnestheticLimits.ropivacaine, weightKg: wt, label: "Max ropivacaine (3 mg/kg, ≤250 mg)", note: "LAST surveillance throughout"),
+            ] + lipidRows(weightKg: wt, includeInfusion: false, includeMax: false)
 
         case .lumbarEpidural:
             results = [
                 CalcResult(label: "── LUMBAR SURGICAL EPIDURAL ─", value: "", unit: "", note: ""),
                 CalcResult(label: "Loading: 2% lidocaine + epi 1:200k", value: "15–20", unit: "mL", note: "After negative test dose; inject in 5 mL aliquots"),
-                CalcResult(label: "Lidocaine 2% total dose", value: fmt(min(lastLidoMax, 20 * 20), decimals: 0), unit: "mg", note: "20 mg/mL"),
+                CalcResult(label: "Lidocaine 2% total dose (15–20 mL)", value: fmtRange(lumbarLidoLoMg, lumbarLidoHiMg, decimals: 0), unit: "mg",
+                           note: lumbarLidoHiMg > lastLidoEpiMax
+                               ? "⚠ 20 mL exceeds max with epi \(fmt(lastLidoEpiMax, decimals: 0)) mg — limit to \(fmt(floor(lastLidoEpiMax / 20), decimals: 0)) mL"
+                               : "20 mg/mL; max with epi \(fmt(lastLidoEpiMax, decimals: 0)) mg",
+                           alert: lumbarLidoHiMg > lastLidoEpiMax ? .warning : .normal),
                 CalcResult(label: "Loading: 0.5% bupivacaine (alt)", value: "15–20", unit: "mL", note: "Slower onset ~20 min; longer duration"),
                 CalcResult(label: "Loading: 0.75% ropivacaine (alt)", value: "15–18", unit: "mL", note: "Dense motor + sensory; ~20 min onset"),
                 CalcResult(label: "Epidural fentanyl adjunct", value: "50–100", unit: "mcg", note: "Improves block quality; reduces LA dose"),
@@ -853,10 +1024,9 @@ struct CalculationEngine {
                 CalcResult(label: "Phenylephrine bolus (1 mcg/kg)", value: fmt(wt * 1.0, decimals: 0), unit: "mcg", note: "Lumbar sympathectomy → hypotension"),
                 CalcResult(label: "Ephedrine bolus (0.1 mg/kg)", value: fmt(min(50, wt * 0.1), decimals: 0), unit: "mg", note: "If bradycardia accompanies hypotension"),
                 CalcResult(label: "── LAST DOSES ───────────────", value: "", unit: "", note: ""),
-                CalcResult(label: "Max lidocaine + epi (7 mg/kg)", value: fmt(wt * 7, decimals: 0), unit: "mg", note: ""),
-                CalcResult(label: "Max bupivacaine (2.5 mg/kg)", value: fmt(lastBupiMax, decimals: 0), unit: "mg", note: "⚠ Cardiotoxic", alert: .warning),
-                CalcResult(label: "Intralipid 20% — LAST bolus", value: fmt(intralipidBolus, decimals: 0), unit: "mL", note: "1.5 mL/kg IV", alert: .critical),
-            ]
+                laMaxRow(LocalAnestheticLimits.lidocaineEpi, weightKg: wt, label: "Max lidocaine + epi (7 mg/kg, ≤500 mg)"),
+                laMaxRow(LocalAnestheticLimits.bupivacainePlain, weightKg: wt, label: "Max bupivacaine (2.5 mg/kg, ≤175 mg)", note: "⚠ Cardiotoxic", alert: .warning),
+            ] + lipidRows(weightKg: wt, includeInfusion: false, includeMax: false)
         }
 
         let indTitle: String
@@ -893,8 +1063,8 @@ enum CalcSources {
         "section7": "ARDS Network, N Engl J Med 2000 (PMID 10793162); Amato MB et al, N Engl J Med 2015 (PMID 25693014); Self M et al, J Emerg Med 2023 (PMID 37355422)",   // Ventilator Settings
         "section8": "Miller's Anesthesia, 9th ed.; Minto CF et al, Anesthesiology 1997, I (PMID 9009935); Borland M et al, Ann Emerg Med 2007 (PMID 17067720); Motov S et al, Ann Emerg Med 2015 (PMID 25817884); Weibel S et al, Cochrane 2018 (PMID 29864216); Gan TJ et al, Anesth Analg 2020, 4th PONV consensus (PMID 32467512)",   // Opioids & Analgesics
         "section9": "Evans L et al, Crit Care Med 2021, Surviving Sepsis (PMID 34605781); De Backer D et al, N Engl J Med 2010 (PMID 20200382); Russell JA et al, N Engl J Med 2008, VASST (PMID 18305265); Panchal AR et al, Circulation 2020, AHA ACLS (PMID 33081529); Kinsella SM et al, Anaesthesia 2018, vasopressor consensus (PMID 29090733); Mehaffey JH et al, Ann Thorac Surg 2017 (PMID 28551045)",   // Vasopressors & Inotropes
-        "section10": "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Manufacturer PI (Exparel)",   // Local Anesthetics & Regional
-        "sectionOB": "Kinsella SM et al, Anaesthesia 2018, vasopressor consensus (PMID 29090733); ACOG Practice Bulletin No. 183, Obstet Gynecol 2017 (PMID 28937571); Heesen M et al, Anaesthesia 2019, uterotonic consensus (PMID 31347151); WOMAN Trial Collaborators, Lancet 2017 (PMID 28456509); Palmer CM et al, Anesthesiology 1999 (PMID 9952150); Dahl JB et al, Anesthesiology 1999 (PMID 10598635); COMET Study Group UK, Lancet 2001 (PMID 11454372); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Chestnut's Obstetric Anesthesia, 6th ed.",   // Labor & Regional OB
+        "section10": "Neal JM et al, Reg Anesth Pain Med 2010, ASRA LAST advisory (PMID 20216033); Neal JM et al, Reg Anesth Pain Med 2018, ASRA LAST advisory 2017 (PMID 29356773); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Suresh S et al, Reg Anesth Pain Med 2018, ESRA/ASRA pediatric LA dosing (PMID 29319604); Rosenberg PH et al, Reg Anesth Pain Med 2004 (PMID 15635516); Manufacturer PI (Xylocaine, Marcaine, Naropin, Polocaine, Nesacaine, Exparel, Goprelto, Numbrino)",   // Local Anesthetics & Regional
+        "sectionOB": "Kinsella SM et al, Anaesthesia 2018, vasopressor consensus (PMID 29090733); ACOG Practice Bulletin No. 183, Obstet Gynecol 2017 (PMID 28937571); Heesen M et al, Anaesthesia 2019, uterotonic consensus (PMID 31347151); WOMAN Trial Collaborators, Lancet 2017 (PMID 28456509); Palmer CM et al, Anesthesiology 1999 (PMID 9952150); Dahl JB et al, Anesthesiology 1999 (PMID 10598635); COMET Study Group UK, Lancet 2001 (PMID 11454372); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630); Manufacturer PI (Xylocaine, Marcaine, Naropin, Nesacaine); Chestnut's Obstetric Anesthesia, 6th ed.",   // Labor & Regional OB
         "section11": "Apfel CC et al, Anesthesiology 1999 (PMID 10485781); Gan TJ et al, Anesth Analg 2020, 4th PONV consensus (PMID 32467512); Gan TJ et al, Anesth Analg 2014, PONV consensus (PMID 24356162)",   // PONV — Apfel Score & Prophylaxis
         "section12": "Goldfrank L et al, Ann Emerg Med 1986 (PMID 3963538); Glahn KPE et al, Br J Anaesth 2020, EMHG dantrolene (PMID 32591088); Larach MG et al, Anesth Analg 2010 (PMID 20081135); Wright RO et al, Ann Emerg Med 1999 (PMID 10533013); Panchal AR et al, Circulation 2020, AHA ACLS (PMID 33081529); Neal JM et al, Reg Anesth Pain Med 2021, ASRA LAST checklist 2020 (PMID 33148630)",   // Emergency & Reversal Drugs
         "section13": "West JB, J Appl Physiol 1996 (PMID 8904608); ARDS Definition Task Force, JAMA 2012, Berlin (PMID 22797452); Bazett HC, Heart 1920; Miller's Anesthesia, 9th ed.",   // Cardiac, Pulmonary & Oxygenation
